@@ -4,6 +4,31 @@
 
 交接结果为给买家附馆册引文和署名风险等级的印次归属核查卡。
 
+## 约拍引文与底册名额
+
+每张核查卡除署名证据外，还给出 `citations`（别名 `shoot_citations`）：摄影师照此逐册约拍，每册只占一个拍摄名额。
+
+- 一条引文由 `origin`（馆藏/底册来源）与 `locator`（`<册号>-<页码>`）组成；拉丁册号不分大小写，`NORTHLD7`、`northld7`、`NoRtHlD7`、`ｎｏｒｔｈｌｄ７` 都归为同一册，只占一个名额。四百张抄签混用册号大小写也只列出一本。
+- 每册只选一页：优先保留别处拍不到的证据。**可辨认的缺角原印优先于齐全的题款**——原印是区分翻刻的唯一实物标记，而完整题款可以从目录文字转录；题款只在原印条件相同时用来定页。北馆这册因此定在 19 页（半行题款 + 可辨认原印），不选 12 页（题款齐全但印章磨掉）。排序由策略字段 `shoot_priority` 指定，默认为 `["seal", "inscription"]`。
+- 登记页记录（`plate_register`/原页）决定该册页码；抄签与目录抄件只计入同一名额，不另占名额。只有抄签、没有登记页的册子仍然列出（`physical: false`），不会漏掉实物。
+- `sources` 仍按来源去重计票；来源只引一册时，附带 `shoot_page`/`shoot_locator` 供直接翻页。
+
+## 重裱更页
+
+北馆重裱后题款与原印一起移到 31 页，用业务操作 `refile_page` 登记（`change_page` 等同义名亦可）：
+
+```json
+{"command": "refile_page",
+ "payload": {"edition": "FC-081", "edition_revision": 1,
+             "volume": "nl7", "page": 31,
+             "reason": "重裱后题款与原印一并移到31页"},
+ "expected_generation": 1}
+```
+
+- 只改写该册自己登记的原页记录（这里恰好两条，记录 `previous_page`），抄签照旧留档。
+- 切换采用比较并交换：`expected_generation` 冲突时沿用旧页码（仍为 19 页），成功后约拍页码为 31 页。
+- 同一张更页单用同一幂等键重试只返回原回执，不新增目录版本。
+
 ## 本地运行
 
 使用 Python 3.11.2。应用只依赖标准库，SQLite 以 WAL 模式保存状态。
@@ -71,6 +96,7 @@ app/                  Python 应用入口、命令和 HTTP 服务
     engine.py       在线检索、推荐或答案选择
     workflow.py     业务变更校验及生成记录变更
     attribution.py   查询和写入共用的业务规则
+    citations.py    馆册引文归并、约拍页码与大小写不敏感的册号匹配
 tests/               unittest 业务规则、并发、发布与端到端测试
 examples/            正常查询、异常查询和上线操作 JSON
 docs/                HTTP 合约和发布运行说明

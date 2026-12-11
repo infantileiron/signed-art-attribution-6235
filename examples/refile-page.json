@@ -1,0 +1,11 @@
+{
+  "command": "refile_page",
+  "payload": {
+    "edition": "FC-081",
+    "edition_revision": 1,
+    "volume": "nl7",
+    "page": 31,
+    "reason": "重裱后题款与原印一并移到31页"
+  },
+  "expected_generation": 1
+}

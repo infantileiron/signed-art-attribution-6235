@@ -77,7 +77,8 @@
         "tests/test_releases.py::ReleaseTests.test_publish_compare_and_swap_and_noop_generation",
         "tests/test_releases.py::ReleaseTests.test_rollback_preserves_current_withdrawals_and_record_values",
         "tests/test_releases.py::ReleaseTests.test_publication_checksum_detects_storage_divergence",
-        "tests/test_releases.py::ReleaseTests.test_republication_indexes_the_mutated_document_only_for_new_release"
+        "tests/test_releases.py::ReleaseTests.test_republication_indexes_the_mutated_document_only_for_new_release",
+        "tests/test_citations.py::RemountTests::test_retrying_the_same_slip_adds_no_release"
       ]
     },
     {
@@ -104,7 +105,8 @@
         "app/domain/attribution.py",
         "app/domain/contracts.py",
         "app/domain/engine.py",
-        "app/domain/workflow.py"
+        "app/domain/workflow.py",
+        "app/domain/citations.py"
       ],
       "tests": [
         "tests/test_domain.py::AttributionTests.test_seed",
@@ -115,7 +117,21 @@
         "tests/test_domain.py::AttributionTests.test_ambiguous_translation_alias_requires_clarification",
         "tests/test_domain.py::AttributionTests.test_numeric_syntax_avoids_cross_edition_fuzzy_match",
         "tests/test_domain.py::AttributionTests.test_conflicting_certificate_type_cannot_enter_catalog",
-        "tests/test_domain.py::AttributionTests.test_stale_provenance_dispute_rejected"
+        "tests/test_domain.py::AttributionTests.test_stale_provenance_dispute_rejected",
+        "tests/test_citations.py::CitationTests::test_locator_parsing_and_page_rewrite",
+        "tests/test_citations.py::CitationTests::test_one_slot_per_volume_despite_mixed_case_slips",
+        "tests/test_citations.py::CitationTests::test_case_variant_is_not_a_separate_volume",
+        "tests/test_citations.py::CitationTests::test_seal_page_outranks_complete_inscription",
+        "tests/test_citations.py::CitationTests::test_complete_inscription_breaks_a_seal_tie",
+        "tests/test_citations.py::CitationTests::test_volume_without_registered_pages_keeps_its_slot",
+        "tests/test_citations.py::CitationTests::test_distinct_volumes_keep_distinct_slots",
+        "tests/test_citations.py::CitationPolicyTests::test_policy_can_reverse_the_priority_without_changing_slots",
+        "tests/test_citations.py::RemountTests::test_failed_switch_keeps_old_page_and_retry_moves_to_31",
+        "tests/test_citations.py::RemountTests::test_only_registered_page_records_move_and_slips_stay",
+        "tests/test_citations.py::RemountTests::test_retrying_the_same_slip_adds_no_release",
+        "tests/test_citations.py::RemountTests::test_unknown_volume_and_stale_edition_fail_without_change",
+        "tests/test_citations.py::RemountTests::test_viewer_cannot_file_a_page_change",
+        "tests/test_citations.py::RemountTests::test_resubmitting_the_same_page_change_with_a_new_key_is_a_noop"
       ]
     }
   ],
@@ -155,6 +171,26 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "大小写混用的册号被当成不同底册，占掉多个拍摄名额",
+      "test": "tests/test_citations.py::CitationTests::test_case_variant_is_not_a_separate_volume"
+    },
+    {
+      "risk": "重裱切换失败时约拍页码被提前改掉",
+      "test": "tests/test_citations.py::RemountTests::test_failed_switch_keeps_old_page_and_retry_moves_to_31"
+    },
+    {
+      "risk": "重页改动连带改写了抄签留存的原页码",
+      "test": "tests/test_citations.py::RemountTests::test_only_registered_page_records_move_and_slips_stay"
+    },
+    {
+      "risk": "同一张更页单重试新增目录版本",
+      "test": "tests/test_citations.py::RemountTests::test_retrying_the_same_slip_adds_no_release"
+    },
+    {
+      "risk": "四百张抄签在册时三人并发查约拍页码超出时延预算",
+      "test": "tests/test_citations.py::CitationLatencyTests::test_three_editors_query_p95_under_25ms_with_400_slips"
     }
   ]
 }

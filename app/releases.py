@@ -1,8 +1,20 @@
+import json
+from collections import OrderedDict
+import threading
+
 from app.errors import Conflict, Missing
-from app.inventory import change_number, rows_at_head, snapshot_digest
+from app.inventory import change_number, rows_at_head, snapshot_digest, snapshot_digest_raw
 from app.jsoncodec import dump, integer, load
 from app.policies import get
 from app.postings import build
+
+# Parsed snapshots are reused only after the stored bytes are re-hashed and
+# matched against the release checksum on every read, so storage divergence is
+# still caught immediately; the cache merely skips re-parsing bytes whose
+# integrity was just proven.  Keyed by that checksum.
+_PARSED_CACHE = OrderedDict()
+_PARSED_CACHE_LIMIT = 4
+_PARSED_CACHE_LOCK = threading.Lock()
 
 
 def active(db):
@@ -37,10 +49,27 @@ def materialized(db, generation):
 
 
 def checked_snapshot(db, release):
-    rows = materialized(db, release["generation"])
-    if snapshot_digest(rows) != release["checksum"]:
+    rows = [(row["document_id"], row["sequence"], row["body"]) for row in db.execute(
+        "SELECT document_id,sequence,body FROM release_documents WHERE generation=? ORDER BY document_id",
+        (release["generation"],))]
+    checksum = release["checksum"]
+    if snapshot_digest_raw(rows) != checksum:
         raise Conflict("Published snapshot does not match its checksum")
-    return rows
+    with _PARSED_CACHE_LOCK:
+        cached = _PARSED_CACHE.get(checksum)
+        if cached is not None:
+            _PARSED_CACHE.move_to_end(checksum)
+            return list(cached)
+    # The checksum above already vouches for the stored bytes, which dump()
+    # wrote canonically, so a plain parse cannot smuggle duplicate keys here.
+    parsed = [(key, sequence, json.loads(raw)) for key, sequence, raw in rows]
+    with _PARSED_CACHE_LOCK:
+        if checksum not in _PARSED_CACHE:
+            _PARSED_CACHE[checksum] = parsed
+            _PARSED_CACHE.move_to_end(checksum)
+            while len(_PARSED_CACHE) > _PARSED_CACHE_LIMIT:
+                _PARSED_CACHE.popitem(last=False)
+    return parsed
 
 
 def publish(db, revision, expected, actor, reason="publish", target=None):

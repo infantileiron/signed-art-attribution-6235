@@ -20,5 +20,8 @@
 | GET | /v1/audit | after |
 | GET | /v1/measurements | generation |
 
+检索结果每条带 `citations`（别名 `shoot_citations`）：按馆藏底册归并后的约拍引文，每册一项，含 `volume`、`page`、`shoot_page`、`locator`、`basis`，以及 `physical`（有登记原页）、`transcriptions`（抄签数）。拉丁册号不分大小写，同一册只占一个拍摄名额。
+
 变更请求需指定 Idempotency-Key。同账号使用相同键重放内容会读回原结果。换内容须换键。
+重裱更页用 `POST /v1/operate`，command 为 `refile_page`（或 `change_page` 等同义名），payload 含 `edition`、`edition_revision`、`volume`、`page` 与 `reason`；只改该册登记的原页记录，抄签留档。
 输入错误、未授权、版本冲突分别返回 400、401/403、409。错误响应带 error 和 message。

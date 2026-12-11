@@ -11,7 +11,7 @@ from app.search import context_for, execute
 
 def operate(db, actor, command, payload, expected):
     command = text(command, "command", 70)
-    if command not in COMMANDS:
+    if command not in COMMANDS and command not in getattr(contracts, "PAGE_CHANGE_COMMANDS", ()):
         raise BusinessError("Unknown business operation")
     viewer_commands = getattr(contracts, "VIEWER_COMMANDS", ())
     publisher_commands = getattr(contracts, "PUBLISHER_COMMANDS", set(COMMANDS) - set(viewer_commands))

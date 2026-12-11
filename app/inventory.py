@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import hashlib
 import re
 
 from app.errors import BusinessError
@@ -71,3 +72,17 @@ def change_number(db):
 
 def snapshot_digest(records):
     return digest([[key, sequence, body] for key, sequence, body in records])
+
+
+def snapshot_digest_raw(rows):
+    """Digest of ``(id, sequence, raw body)`` rows straight from storage.
+
+    Stored bodies are canonical ``dump()`` output and record IDs are validated
+    at ingest, so framing the raw text yields exactly the bytes
+    :func:`snapshot_digest` would hash for the parsed records.  This lets a
+    reader verify integrity without re-parsing.  A stored ID that was never
+    accepted by :class:`ID` simply produces a digest that will not match the
+    release checksum, which fails closed.
+    """
+    frames = ['["%s",%d,%s]' % (key, sequence, raw) for key, sequence, raw in rows]
+    return hashlib.sha256(("[" + ",".join(frames) + "]").encode("utf-8")).hexdigest()

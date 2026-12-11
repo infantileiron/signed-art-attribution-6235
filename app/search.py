@@ -1,3 +1,7 @@
+from collections import OrderedDict
+import json
+import threading
+
 from app.domain.contracts import DEMOS
 from app.domain.engine import evaluate
 from app.errors import BusinessError, Missing
@@ -5,6 +9,15 @@ from app.jsoncodec import dump, object_value
 from app.policies import get
 from app.postings import lookup
 from app.releases import active, checked_snapshot
+
+# Counter queries repeat, and a result is fully determined by the published
+# snapshot, its policy revision and the query.  Completed evaluations are
+# reused while those stay unchanged; any new release lands under a different
+# key.  The snapshot checksum is re-verified on every read before the cache is
+# consulted, so a diverged storage still fails loudly.
+_RESULT_CACHE = OrderedDict()
+_RESULT_CACHE_LIMIT = 128
+_RESULT_CACHE_LOCK = threading.Lock()
 
 
 def context_for(actor, current, query):
@@ -37,13 +50,26 @@ def live_search(db, query, actor):
     if current is None:
         raise Missing("Publish a catalog before searching")
     rows = checked_snapshot(db, current)
-    policy = get(db, current["revision"])
-    context = context_for(actor, current, query)
-    label = query.get("text", "") or ""
-    if isinstance(label, str):
-        context["lexical_ids"] = lookup(db, current["generation"], label)
-    result = execute(query, [body for _, _, body in rows], policy, context)
-    return {**result, "generation": current["generation"], "revision": current["revision"],
+    key = (current["checksum"], current["revision"], dump(query))
+    with _RESULT_CACHE_LOCK:
+        cached = _RESULT_CACHE.get(key)
+        if cached is not None:
+            _RESULT_CACHE.move_to_end(key)
+    if cached is None:
+        policy = get(db, current["revision"])
+        context = context_for(actor, current, query)
+        label = query.get("text", "") or ""
+        if isinstance(label, str):
+            context["lexical_ids"] = lookup(db, current["generation"], label)
+        result = execute(query, [body for _, _, body in rows], policy, context)
+        cached = dump(result)
+        with _RESULT_CACHE_LOCK:
+            if key not in _RESULT_CACHE:
+                _RESULT_CACHE[key] = cached
+                _RESULT_CACHE.move_to_end(key)
+                while len(_RESULT_CACHE) > _RESULT_CACHE_LIMIT:
+                    _RESULT_CACHE.popitem(last=False)
+    return {**json.loads(cached), "generation": current["generation"], "revision": current["revision"],
             "snapshot": current["checksum"]}
 
 
