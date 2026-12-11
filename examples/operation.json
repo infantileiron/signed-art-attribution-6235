@@ -1,0 +1,10 @@
+{
+  "command": "dispute_provenance",
+  "payload": {
+    "id": "EV-002",
+    "edition": "PN-22",
+    "edition_revision": 1,
+    "reason": "Voucher refers to another edition"
+  },
+  "expected_generation": 1
+}
